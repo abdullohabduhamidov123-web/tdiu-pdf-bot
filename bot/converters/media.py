@@ -9,6 +9,9 @@ import aiohttp
 GROQ_TRANSCRIPTION_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 GROQ_SUPPORTED_EXTS = {".flac", ".mp3", ".mp4", ".mpeg", ".mpga", ".m4a", ".ogg", ".wav", ".webm"}
 
+# Limit FFmpeg to 1 concurrent process for 512 MB RAM safety
+_FFMPEG_SEMAPHORE = asyncio.Semaphore(1)
+
 
 def _find_ffmpeg() -> str:
     found = shutil.which("ffmpeg")
@@ -21,18 +24,19 @@ def _find_ffmpeg() -> str:
 
 async def _run_ffmpeg(args: list[str], timeout: int = 180) -> None:
     ffmpeg = _find_ffmpeg()
-    proc = await asyncio.create_subprocess_exec(
-        ffmpeg,
-        "-y",
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    if proc.returncode != 0:
-        err_text = stderr.decode(errors="ignore").strip().splitlines()
-        short_err = err_text[-1] if err_text else "FFmpeg xatosi"
-        raise RuntimeError(short_err)
+    async with _FFMPEG_SEMAPHORE:
+        proc = await asyncio.create_subprocess_exec(
+            ffmpeg,
+            "-y",
+            *args,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        if proc.returncode != 0:
+            err_text = stderr.decode(errors="ignore").strip().splitlines()
+            short_err = err_text[-1] if err_text else "FFmpeg xatosi"
+            raise RuntimeError(short_err)
 
 
 async def extract_mp3(input_path: Path, output_path: Path) -> Path:

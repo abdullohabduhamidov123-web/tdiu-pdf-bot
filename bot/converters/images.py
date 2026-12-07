@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 try:
     import pillow_heif  # type: ignore
@@ -11,6 +11,8 @@ try:
     pillow_heif.register_heif_opener()
 except ImportError:
     pass
+
+_IMAGE_SEMAPHORE = asyncio.Semaphore(2)
 
 
 def _to_rgb(img: Image.Image) -> Image.Image:
@@ -30,7 +32,11 @@ def _images_to_pdf_sync(image_paths: list[Path], output_path: Path) -> Path:
     try:
         for path in image_paths:
             with Image.open(path) as im:
-                pages.append(_to_rgb(im))
+                rgb = _to_rgb(im)
+                # Cap huge phone photos to keep PDF size & RAM reasonable
+                if max(rgb.size) > 2200:
+                    rgb.thumbnail((2200, 2200), Image.Resampling.LANCZOS)
+                pages.append(rgb)
         first, rest = pages[0], pages[1:]
         first.save(
             str(output_path),
@@ -46,7 +52,8 @@ def _images_to_pdf_sync(image_paths: list[Path], output_path: Path) -> Path:
 
 
 async def images_to_pdf(image_paths: list[Path], output_path: Path) -> Path:
-    return await asyncio.to_thread(_images_to_pdf_sync, image_paths, output_path)
+    async with _IMAGE_SEMAPHORE:
+        return await asyncio.to_thread(_images_to_pdf_sync, image_paths, output_path)
 
 
 def _convert_image_sync(input_path: Path, output_path: Path, fmt: str) -> Path:
@@ -66,7 +73,8 @@ def _convert_image_sync(input_path: Path, output_path: Path, fmt: str) -> Path:
 
 
 async def convert_image(input_path: Path, output_path: Path, fmt: str) -> Path:
-    return await asyncio.to_thread(_convert_image_sync, input_path, output_path, fmt)
+    async with _IMAGE_SEMAPHORE:
+        return await asyncio.to_thread(_convert_image_sync, input_path, output_path, fmt)
 
 
 def _compress_image_sync(input_path: Path, output_path: Path) -> Path:
@@ -80,4 +88,29 @@ def _compress_image_sync(input_path: Path, output_path: Path) -> Path:
 
 
 async def compress_image(input_path: Path, output_path: Path) -> Path:
-    return await asyncio.to_thread(_compress_image_sync, input_path, output_path)
+    async with _IMAGE_SEMAPHORE:
+        return await asyncio.to_thread(_compress_image_sync, input_path, output_path)
+
+
+def _scan_image_sync(input_path: Path, output_path: Path) -> Path:
+    """Turn a phone photo of a document/note into a crisp, high-contrast scanned page."""
+    with Image.open(input_path) as im:
+        rgb = _to_rgb(im)
+        if max(rgb.size) > 2200:
+            rgb.thumbnail((2200, 2200), Image.Resampling.LANCZOS)
+        gray = ImageOps.grayscale(rgb)
+        gray = ImageOps.autocontrast(gray, cutoff=2)
+        gray = ImageEnhance.Contrast(gray).enhance(1.9)
+        gray = ImageEnhance.Brightness(gray).enhance(1.15)
+        gray = gray.filter(ImageFilter.SHARPEN)
+        # Push near-white paper background to pure white while keeping crisp dark ink
+        scanned = gray.point(lambda p: 255 if p > 195 else int(p * 0.85))
+        scanned.convert("RGB").save(
+            str(output_path), "JPEG", quality=90, optimize=True
+        )
+    return output_path
+
+
+async def scan_image(input_path: Path, output_path: Path) -> Path:
+    async with _IMAGE_SEMAPHORE:
+        return await asyncio.to_thread(_scan_image_sync, input_path, output_path)

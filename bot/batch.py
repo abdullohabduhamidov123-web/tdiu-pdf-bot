@@ -40,11 +40,18 @@ class BatchManager:
     Collects single or sequential files/photos from a user without menus.
     Waits `wait_seconds` after the last file, sorts items by Telegram message_id
     so the exact user-sent order is preserved, then triggers `on_ready(batch)`.
+    Bounded in memory (`max_entries`) so high traffic never leaks RAM.
     """
 
-    def __init__(self, wait_seconds: float = 1.6, ttl_seconds: int = 1800) -> None:
+    def __init__(
+        self,
+        wait_seconds: float = 1.6,
+        ttl_seconds: int = 1800,
+        max_entries: int = 500,
+    ) -> None:
         self.wait_seconds = wait_seconds
         self.ttl_seconds = ttl_seconds
+        self.max_entries = max_entries
         self._pending: dict[int, _PendingBuffer] = {}
         self._completed: dict[str, CompletedBatch] = {}
 
@@ -59,7 +66,6 @@ class BatchManager:
 
         existing = self._pending.get(user_id)
         if existing and existing.category != item.category:
-            # User switched file types — flush previous batch immediately
             if existing.timer_task and not existing.timer_task.done():
                 existing.timer_task.cancel()
             await self._flush(user_id, on_ready)
@@ -102,7 +108,6 @@ class BatchManager:
         if not buf or not buf.items:
             return
 
-        # Sort strictly by Telegram message_id to preserve exact order
         ordered_items = sorted(buf.items, key=lambda x: x.message_id)
         batch_id = uuid.uuid4().hex[:10]
         batch = CompletedBatch(
@@ -113,6 +118,7 @@ class BatchManager:
             items=ordered_items,
         )
         self._completed[batch_id] = batch
+        self._cleanup_expired()
         await on_ready(batch)
 
     def get_batch(self, batch_id: str) -> CompletedBatch | None:
@@ -128,3 +134,8 @@ class BatchManager:
         ]
         for bid in expired:
             self._completed.pop(bid, None)
+
+        if len(self._completed) > self.max_entries:
+            oldest = sorted(self._completed.items(), key=lambda kv: kv[1].created_at)
+            for bid, _ in oldest[: len(self._completed) - self.max_entries]:
+                self._completed.pop(bid, None)
