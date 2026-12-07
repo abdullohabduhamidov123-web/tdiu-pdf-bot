@@ -73,7 +73,6 @@ GUIDED_OPS: dict[str, tuple[str, str, str]] = {
     "word2pdf": ("office", "prompt_send_word", "off2pdf"),
     "excel2pdf": ("office", "prompt_send_excel", "off2pdf"),
     "ppt2pdf": ("office", "prompt_send_ppt", "off2pdf"),
-    "stt": ("audio_or_video", "prompt_send_audio", "stt"),
     "to_mp3": ("audio_or_video", "prompt_send_video", "to_mp3"),
     "audcmp": ("audio", "prompt_send_audio", "audcmp"),
     "vidcmp": ("video", "prompt_send_video", "vidcmp"),

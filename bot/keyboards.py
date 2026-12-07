@@ -84,7 +84,6 @@ def document_menu_keyboard(lang: str) -> InlineKeyboardMarkup:
 def media_menu_keyboard(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text=t(lang, "btn_voice_to_text"), callback_data="op:stt")],
             [InlineKeyboardButton(text=t(lang, "btn_video_to_mp3"), callback_data="op:to_mp3")],
             [InlineKeyboardButton(text=t(lang, "btn_audio_compress"), callback_data="op:audcmp")],
             [InlineKeyboardButton(text=t(lang, "btn_video_compress"), callback_data="op:vidcmp")],
@@ -245,9 +244,6 @@ def batch_actions_keyboard(batch: CompletedBatch, lang: str) -> InlineKeyboardMa
 
     elif batch.category == "audio":
         rows.append(
-            [InlineKeyboardButton(text=t(lang, "btn_voice_to_text"), callback_data=f"act:stt:{bid}")]
-        )
-        rows.append(
             [
                 InlineKeyboardButton(text=t(lang, "btn_to_mp3"), callback_data=f"act:to_mp3:{bid}"),
                 InlineKeyboardButton(text=t(lang, "btn_audio_compress"), callback_data=f"act:audcmp:{bid}"),
@@ -260,9 +256,6 @@ def batch_actions_keyboard(batch: CompletedBatch, lang: str) -> InlineKeyboardMa
                 InlineKeyboardButton(text=t(lang, "btn_video_to_mp3"), callback_data=f"act:to_mp3:{bid}"),
                 InlineKeyboardButton(text=t(lang, "btn_video_compress"), callback_data=f"act:vidcmp:{bid}"),
             ]
-        )
-        rows.append(
-            [InlineKeyboardButton(text=t(lang, "btn_voice_to_text"), callback_data=f"act:stt:{bid}")]
         )
 
     rows.append([InlineKeyboardButton(text=t(lang, "m_back"), callback_data="menu:main_new")])

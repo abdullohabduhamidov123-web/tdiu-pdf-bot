@@ -7,7 +7,7 @@ BOT_DESCRIPTIONS: dict[str, str] = {
         "📄 PDF amallari: birlashtirish, sahifa ajratish, siqish, aylantirish, raqamlash, watermark, parol\n"
         "🖼 Rasmlar: rasmlardan PDF, PDF → rasm, skaner effekti, JPG/PNG/WEBP, siqish\n"
         "📝 Hujjatlar: Word/Excel/PowerPoint ↔ PDF, URL → PDF\n"
-        "🎙 Audio/Video: ovozni matnga o'girish (UZ/RU/EN), MP4 → MP3, siqish\n\n"
+        "🎙 Audio/Video: MP4 → MP3, video va audio siqish\n\n"
         "⚡ Tez, qulay va bepul!"
     ),
     "ru": (
@@ -15,7 +15,7 @@ BOT_DESCRIPTIONS: dict[str, str] = {
         "📄 PDF: объединение, разделение, сжатие, поворот, нумерация, водяной знак, пароль\n"
         "🖼 Фото: фото → PDF, PDF → фото, эффект сканера, JPG/PNG/WEBP, сжатие\n"
         "📝 Документы: Word/Excel/PowerPoint ↔ PDF, URL → PDF\n"
-        "🎙 Аудио/Видео: голос в текст (UZ/RU/EN), MP4 → MP3, сжатие\n\n"
+        "🎙 Аудио/Видео: MP4 → MP3, сжатие видео и аудио\n\n"
         "⚡ Быстро, удобно и бесплатно!"
     ),
     "en": (
@@ -23,16 +23,16 @@ BOT_DESCRIPTIONS: dict[str, str] = {
         "📄 PDF: merge, split, compress, rotate, page numbers, watermark, lock/unlock\n"
         "🖼 Images: photos → PDF, PDF → images, scanner effect, JPG/PNG/WEBP, compress\n"
         "📝 Documents: Word/Excel/PowerPoint ↔ PDF, URL → PDF\n"
-        "🎙 Audio/Video: voice to text (UZ/RU/EN), MP4 → MP3, compress\n\n"
+        "🎙 Audio/Video: MP4 → MP3, video & audio compression\n\n"
         "⚡ Fast, easy, and free!"
     ),
 }
 
 # Official TDIU bot Bio / Short Description (profile About section, max 120 chars)
 BOT_BIOS: dict[str, str] = {
-    "uz": "🎓 TDIU rasmiy PDF va fayl konverter boti | Word/PPTX/Excel ↔ PDF, Skaner, Voice→Text ⚡",
-    "ru": "🎓 Официальный PDF-бот ТГЭУ | Word/PPTX/Excel ↔ PDF, Сканер, Голос→Текст ⚡",
-    "en": "🎓 Official TSUE PDF & File Bot | Word/PPTX/Excel ↔ PDF, Scanner, Voice→Text ⚡",
+    "uz": "🎓 TDIU rasmiy PDF va fayl konverter boti | Word/PPTX/Excel ↔ PDF, Skaner, MP4→MP3 ⚡",
+    "ru": "🎓 Официальный PDF-бот ТГЭУ | Word/PPTX/Excel ↔ PDF, Сканер, MP4→MP3 ⚡",
+    "en": "🎓 Official TSUE PDF & File Bot | Word/PPTX/Excel ↔ PDF, Scanner, MP4→MP3 ⚡",
 }
 
 
