@@ -1,19 +1,50 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import html
+import io
+from datetime import datetime, timezone
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from bot.config import Config
 from bot.db import Database
-from bot.keyboards import admin_keyboard
+from bot.keyboards import admin_back_keyboard, admin_keyboard
 from bot.locales import t
 
 router = Router(name="admin")
+
+ACTION_LABELS: dict[str, str] = {
+    "img2pdf": "📸 Rasmlar → PDF",
+    "imgscan": "📄 Skaner effekti",
+    "img2jpg": "🖼 → JPG",
+    "img2png": "🖼 → PNG",
+    "img2webp": "🖼 → WEBP",
+    "imgcmp": "🗜 Rasm siqish",
+    "off2pdf": "📄 Word/PPTX/Excel → PDF",
+    "pdf2docx": "📝 PDF → Word",
+    "pdf2img": "🖼 PDF → Rasmlar",
+    "pdfmerge": "➕ PDF birlashtirish",
+    "pdfsplit": "✂️ PDF sahifa ajratish",
+    "pdfcmp": "🗜 PDF siqish",
+    "pdfnum": "🔢 Sahifa raqamlash",
+    "pdfwm": "💧 Watermark",
+    "pdflock": "🔒 PDF parollash",
+    "pdfunlock": "🔓 PDF parol ochish",
+    "pdfrot_90": "🔄 PDF aylantirish (90°)",
+    "pdfrot_180": "🔄 PDF aylantirish (180°)",
+    "pdfrot_270": "🔄 PDF aylantirish (270°)",
+    "url2pdf": "🌐 URL → PDF",
+    "stt": "🎙 Ovoz → Matn",
+    "to_mp3": "🎵 MP3 ajratish",
+    "audcmp": "🗜 Audio siqish",
+    "vidcmp": "🗜 Video siqish",
+}
 
 
 class AdminStates(StatesGroup):
@@ -60,6 +91,101 @@ async def cb_admin_refresh(callback: CallbackQuery, db: Database, config: Config
         except Exception:
             pass
     await callback.answer()
+
+
+@router.callback_query(F.data == "adm:users")
+async def cb_admin_recent_users(
+    callback: CallbackQuery, db: Database, config: Config
+) -> None:
+    lang = await db.get_language(callback.from_user.id)
+    if not _is_admin(callback.from_user.id, config):
+        await callback.answer(t(lang, "admin_only"), show_alert=True)
+        return
+
+    users = await db.get_recent_users(limit=20)
+    lines = [t(lang, "recent_users_title")]
+    if not users:
+        lines.append(t(lang, "no_data"))
+    else:
+        for idx, u in enumerate(users, start=1):
+            name = html.escape(u["full_name"] or "Nomsiz")
+            uname = f"@{html.escape(u['username'])}" if u["username"] else "—"
+            lines.append(
+                f"{idx}. <b>{name}</b> ({uname}) | <code>{u['user_id']}</code>\n"
+                f"   🌐 {u['language']} · 🔄 {u['conv_count']} · 🕒 {u['last_active']}"
+            )
+
+    text = "\n".join(lines)[:4000]
+    await callback.answer()
+    if callback.message:
+        await callback.message.edit_text(text, reply_markup=admin_back_keyboard(lang))
+
+
+@router.callback_query(F.data == "adm:top")
+async def cb_admin_top_actions(
+    callback: CallbackQuery, db: Database, config: Config
+) -> None:
+    lang = await db.get_language(callback.from_user.id)
+    if not _is_admin(callback.from_user.id, config):
+        await callback.answer(t(lang, "admin_only"), show_alert=True)
+        return
+
+    top = await db.get_top_actions(limit=15)
+    lines = [t(lang, "top_actions_title")]
+    if not top:
+        lines.append(t(lang, "no_data"))
+    else:
+        for idx, (action, count) in enumerate(top, start=1):
+            label = ACTION_LABELS.get(action, action)
+            lines.append(f"{idx}. {label} — <b>{count}</b>")
+
+    await callback.answer()
+    if callback.message:
+        await callback.message.edit_text(
+            "\n".join(lines), reply_markup=admin_back_keyboard(lang)
+        )
+
+
+@router.callback_query(F.data == "adm:export")
+async def cb_admin_export_csv(
+    callback: CallbackQuery, db: Database, config: Config
+) -> None:
+    lang = await db.get_language(callback.from_user.id)
+    if not _is_admin(callback.from_user.id, config):
+        await callback.answer(t(lang, "admin_only"), show_alert=True)
+        return
+
+    await callback.answer()
+    users = await db.get_all_users_for_export()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        ["user_id", "username", "full_name", "language", "conversions", "created_at", "last_active"]
+    )
+    for u in users:
+        writer.writerow(
+            [
+                u["user_id"],
+                f"@{u['username']}" if u["username"] else "",
+                u["full_name"],
+                u["language"],
+                u["conv_count"],
+                u["created_at"],
+                u["last_active"],
+            ]
+        )
+
+    # UTF-8 with BOM so Microsoft Excel opens Uzbek/Cyrillic cleanly
+    csv_bytes = buf.getvalue().encode("utf-8-sig")
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    doc = BufferedInputFile(csv_bytes, filename=f"tdiu_bot_users_{stamp}.csv")
+
+    if callback.message:
+        await callback.message.answer_document(
+            doc,
+            caption=t(lang, "export_csv_caption", count=len(users)),
+        )
 
 
 @router.callback_query(F.data == "adm:broadcast")

@@ -108,6 +108,12 @@ async def test_batch_and_results_memory_bounds() -> None:
         await db.log_conversion(42, "pdfmerge", 2)
         stats = await db.get_stats()
         assert stats.total_users >= 1 and stats.total_conversions >= 1
+        recent = await db.get_recent_users(limit=10)
+        assert len(recent) == 1 and recent[0]["user_id"] == 42 and recent[0]["conv_count"] == 1
+        top = await db.get_top_actions(limit=5)
+        assert top == [("pdfmerge", 1)]
+        exported = await db.get_all_users_for_export()
+        assert len(exported) == 1
     finally:
         await db.close()
         Path("bot_local.db").unlink(missing_ok=True)

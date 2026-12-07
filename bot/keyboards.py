@@ -136,6 +136,19 @@ def admin_keyboard(lang: str) -> InlineKeyboardMarkup:
         inline_keyboard=[
             [
                 InlineKeyboardButton(
+                    text=t(lang, "btn_recent_users"), callback_data="adm:users"
+                ),
+                InlineKeyboardButton(
+                    text=t(lang, "btn_top_actions"), callback_data="adm:top"
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text=t(lang, "btn_export_csv"), callback_data="adm:export"
+                )
+            ],
+            [
+                InlineKeyboardButton(
                     text=t(lang, "btn_broadcast"), callback_data="adm:broadcast"
                 )
             ],
@@ -144,6 +157,18 @@ def admin_keyboard(lang: str) -> InlineKeyboardMarkup:
                     text=t(lang, "btn_refresh"), callback_data="adm:refresh"
                 )
             ],
+        ]
+    )
+
+
+def admin_back_keyboard(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=t(lang, "btn_admin_back"), callback_data="adm:refresh"
+                )
+            ]
         ]
     )
 

@@ -281,3 +281,93 @@ class Database:
         assert self._sqlite is not None
         rows = self._sqlite.execute("SELECT user_id FROM users").fetchall()
         return [int(r[0]) for r in rows]
+
+    async def get_recent_users(self, limit: int = 20) -> list[dict]:
+        """Return most recently active users with their total conversion count."""
+        if self._use_pg and self._pool:
+            async with self._pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT u.user_id, u.username, u.full_name, u.language,
+                           u.created_at, u.last_active,
+                           COUNT(c.id) AS conv_count
+                    FROM users u
+                    LEFT JOIN conversions c ON c.user_id = u.user_id
+                    GROUP BY u.user_id
+                    ORDER BY u.last_active DESC
+                    LIMIT $1;
+                    """,
+                    limit,
+                )
+                return [
+                    {
+                        "user_id": int(r["user_id"]),
+                        "username": r["username"] or "",
+                        "full_name": r["full_name"] or "",
+                        "language": r["language"] or "uz",
+                        "created_at": r["created_at"].strftime("%Y-%m-%d %H:%M") if r["created_at"] else "",
+                        "last_active": r["last_active"].strftime("%Y-%m-%d %H:%M") if r["last_active"] else "",
+                        "conv_count": int(r["conv_count"] or 0),
+                    }
+                    for r in rows
+                ]
+
+        assert self._sqlite is not None
+        rows = self._sqlite.execute(
+            """
+            SELECT u.user_id, u.username, u.full_name, u.language,
+                   u.created_at, u.last_active,
+                   COUNT(c.id) AS conv_count
+            FROM users u
+            LEFT JOIN conversions c ON c.user_id = u.user_id
+            GROUP BY u.user_id
+            ORDER BY u.last_active DESC
+            LIMIT ?;
+            """,
+            (limit,),
+        ).fetchall()
+        return [
+            {
+                "user_id": int(r[0]),
+                "username": r[1] or "",
+                "full_name": r[2] or "",
+                "language": r[3] or "uz",
+                "created_at": str(r[4])[:16].replace("T", " "),
+                "last_active": str(r[5])[:16].replace("T", " "),
+                "conv_count": int(r[6] or 0),
+            }
+            for r in rows
+        ]
+
+    async def get_top_actions(self, limit: int = 12) -> list[tuple[str, int]]:
+        """Return most frequently used bot operations."""
+        if self._use_pg and self._pool:
+            async with self._pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT action, COUNT(*) AS cnt
+                    FROM conversions
+                    GROUP BY action
+                    ORDER BY cnt DESC
+                    LIMIT $1;
+                    """,
+                    limit,
+                )
+                return [(str(r["action"]), int(r["cnt"])) for r in rows]
+
+        assert self._sqlite is not None
+        rows = self._sqlite.execute(
+            """
+            SELECT action, COUNT(*) AS cnt
+            FROM conversions
+            GROUP BY action
+            ORDER BY cnt DESC
+            LIMIT ?;
+            """,
+            (limit,),
+        ).fetchall()
+        return [(str(r[0]), int(r[1])) for r in rows]
+
+    async def get_all_users_for_export(self) -> list[dict]:
+        """Return all users with stats for CSV/Excel export."""
+        return await self.get_recent_users(limit=100000)
