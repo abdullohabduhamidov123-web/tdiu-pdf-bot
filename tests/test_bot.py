@@ -13,6 +13,7 @@ from bot.batch import BatchManager, CompletedBatch, FileItem
 from bot.db import Database
 from bot.locales import BOT_BIOS, BOT_DESCRIPTIONS, TEXTS, t
 from bot.results import ResultStore
+from bot.security import RateLimiter
 
 
 def test_telegram_profile_limits() -> None:
@@ -114,9 +115,34 @@ async def test_batch_and_results_memory_bounds() -> None:
         assert top == [("pdfmerge", 1)]
         exported = await db.get_all_users_for_export()
         assert len(exported) == 1
+        assert await db.is_user_banned(42) is False
+        await db.set_user_banned(42, True)
+        assert await db.is_user_banned(42) is True
+        await db.set_user_banned(42, False)
+        assert await db.is_user_banned(42) is False
     finally:
         await db.close()
         Path("bot_local.db").unlink(missing_ok=True)
+
+
+def test_security_rate_limiter() -> None:
+    rl = RateLimiter(admin_ids=(777,), max_per_minute=2, stt_daily_limit=1)
+    # Normal user: 1st job ok, concurrent 2nd blocked
+    assert rl.check_and_acquire(100, "img2pdf") is None
+    assert rl.check_and_acquire(100, "img2pdf") == "job_in_progress"
+    rl.release(100)
+    # 2nd job ok (stt uses daily quota)
+    assert rl.check_and_acquire(100, "stt") is None
+    rl.release(100)
+    # 3rd job in same minute blocked by rate_limited
+    assert rl.check_and_acquire(100, "img2pdf") == "rate_limited"
+    # Separate user hits stt daily limit on 2nd stt
+    assert rl.check_and_acquire(200, "stt") is None
+    rl.release(200)
+    assert rl.check_and_acquire(200, "stt") == "stt_daily_limit"
+    # Admin always bypasses limits
+    for _ in range(5):
+        assert rl.check_and_acquire(777, "stt") is None
 
 
 async def test_converters_if_available() -> None:
@@ -184,6 +210,7 @@ async def main() -> None:
     test_telegram_profile_limits()
     test_locale_key_parity()
     test_keyboards_and_callback_limits()
+    test_security_rate_limiter()
     await test_batch_and_results_memory_bounds()
     await test_converters_if_available()
     print("ALL TESTS PASSED SUCCESSFULLY!")

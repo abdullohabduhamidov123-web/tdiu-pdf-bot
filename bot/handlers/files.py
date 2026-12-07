@@ -42,6 +42,7 @@ from bot.keyboards import (
 )
 from bot.locales import t
 from bot.results import ResultStore
+from bot.security import RateLimiter
 
 logger = logging.getLogger(__name__)
 router = Router(name="files")
@@ -264,6 +265,7 @@ async def _execute_batch_action(
     db: Database,
     config: Config,
     results: ResultStore,
+    limiter: RateLimiter,
     bot_username: str,
     state: FSMContext,
     lang: str,
@@ -303,6 +305,11 @@ async def _execute_batch_action(
 
     if action == "pdfmerge" and len(batch.items) < 2:
         await bot.send_message(batch.chat_id, t(lang, "need_two_pdfs"))
+        return
+
+    limit_err = limiter.check_and_acquire(batch.user_id, action)
+    if limit_err:
+        await bot.send_message(batch.chat_id, t(lang, limit_err))
         return
 
     status_msg = await bot.send_message(chat_id=batch.chat_id, text=t(lang, "processing"))
@@ -425,6 +432,8 @@ async def _execute_batch_action(
     except Exception as exc:
         logger.exception("Conversion error (%s)", action)
         await status_msg.edit_text(t(lang, "error", err=html.escape(str(exc)[:300])))
+    finally:
+        limiter.release(batch.user_id)
 
 
 # --- Menu-guided operation selection ---
@@ -463,6 +472,7 @@ async def handle_incoming_media(
     config: Config,
     batches: BatchManager,
     results: ResultStore,
+    limiter: RateLimiter,
     bot_username: str,
     state: FSMContext,
 ) -> None:
@@ -497,7 +507,7 @@ async def handle_incoming_media(
                     return
                 await state.clear()
                 await _execute_batch_action(
-                    actual_action, batch, bot, db, config, results, bot_username, state, lang
+                    actual_action, batch, bot, db, config, results, limiter, bot_username, state, lang
                 )
                 return
 
@@ -531,6 +541,7 @@ async def handle_action_callback(
     config: Config,
     batches: BatchManager,
     results: ResultStore,
+    limiter: RateLimiter,
     bot_username: str,
     state: FSMContext,
 ) -> None:
@@ -550,7 +561,7 @@ async def handle_action_callback(
 
     await callback.answer()
     await _execute_batch_action(
-        action, batch, bot, db, config, results, bot_username, state, lang
+        action, batch, bot, db, config, results, limiter, bot_username, state, lang
     )
 
 
@@ -748,13 +759,18 @@ async def handle_pdf_lock_input(
         await message.answer(t(lang, "batch_expired"))
         return
 
+    password = message.text.strip()
+    try:
+        await message.delete()
+    except Exception:
+        pass
     status_msg = await message.answer(t(lang, "processing"))
     try:
         with tempfile.TemporaryDirectory(prefix="tglock_") as tmp:
             tmp_dir = Path(tmp)
             in_pdf = await _download_item(bot, batch.items[0], tmp_dir, 1)
             out_pdf = tmp_dir / f"protected_{in_pdf.name}"
-            await lock_pdf(in_pdf, out_pdf, message.text.strip())
+            await lock_pdf(in_pdf, out_pdf, password)
             await _send_result_file(bot, results, message.chat.id, user_id, out_pdf, lang, bot_username)
             await db.log_conversion(user_id, "pdflock", 1)
         await status_msg.delete()
@@ -782,13 +798,18 @@ async def handle_pdf_unlock_input(
         await message.answer(t(lang, "batch_expired"))
         return
 
+    password = message.text.strip()
+    try:
+        await message.delete()
+    except Exception:
+        pass
     status_msg = await message.answer(t(lang, "processing"))
     try:
         with tempfile.TemporaryDirectory(prefix="tgunlock_") as tmp:
             tmp_dir = Path(tmp)
             in_pdf = await _download_item(bot, batch.items[0], tmp_dir, 1)
             out_pdf = tmp_dir / f"unlocked_{in_pdf.name}"
-            await unlock_pdf(in_pdf, out_pdf, message.text.strip())
+            await unlock_pdf(in_pdf, out_pdf, password)
             await _send_result_file(bot, results, message.chat.id, user_id, out_pdf, lang, bot_username)
             await db.log_conversion(user_id, "pdfunlock", 1)
         await status_msg.delete()

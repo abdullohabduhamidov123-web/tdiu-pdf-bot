@@ -5,6 +5,10 @@ from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
+# Defend against decompression/image bombs (~35MP cap keeps RAM safe on 512 MB hosts)
+Image.MAX_IMAGE_PIXELS = 35_000_000
+MAX_IMAGES_PER_PDF = 30
+
 try:
     import pillow_heif  # type: ignore
 
@@ -28,6 +32,8 @@ def _to_rgb(img: Image.Image) -> Image.Image:
 def _images_to_pdf_sync(image_paths: list[Path], output_path: Path) -> Path:
     if not image_paths:
         raise ValueError("Rasmlar ro'yxati bo'sh.")
+    if len(image_paths) > MAX_IMAGES_PER_PDF:
+        raise ValueError(f"Bir safarda maksimum {MAX_IMAGES_PER_PDF} ta rasm birlashtiriladi.")
     pages: list[Image.Image] = []
     try:
         for path in image_paths:

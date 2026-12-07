@@ -231,3 +231,43 @@ async def handle_broadcast_message(
         await asyncio.sleep(0.05)
 
     await status.edit_text(t(lang, "broadcast_done", ok=ok, fail=fail))
+
+
+@router.message(Command("ban"))
+async def cmd_ban(message: Message, db: Database, config: Config) -> None:
+    user_id = message.from_user.id if message.from_user else None
+    lang = await db.get_language(user_id) if user_id else "uz"
+    if not _is_admin(user_id, config):
+        await message.answer(t(lang, "admin_only"))
+        return
+
+    parts = (message.text or "").split()
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer(t(lang, "admin_ban_usage"))
+        return
+
+    target_id = int(parts[1])
+    if target_id in config.admin_ids:
+        await message.answer(t(lang, "admin_only"))
+        return
+
+    await db.set_user_banned(target_id, True)
+    await message.answer(t(lang, "admin_banned_ok", uid=target_id))
+
+
+@router.message(Command("unban"))
+async def cmd_unban(message: Message, db: Database, config: Config) -> None:
+    user_id = message.from_user.id if message.from_user else None
+    lang = await db.get_language(user_id) if user_id else "uz"
+    if not _is_admin(user_id, config):
+        await message.answer(t(lang, "admin_only"))
+        return
+
+    parts = (message.text or "").split()
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer(t(lang, "admin_ban_usage"))
+        return
+
+    target_id = int(parts[1])
+    await db.set_user_banned(target_id, False)
+    await message.answer(t(lang, "admin_unbanned_ok", uid=target_id))

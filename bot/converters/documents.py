@@ -39,6 +39,7 @@ async def office_to_pdf(input_path: Path, output_dir: Path) -> Path:
                 f"-env:UserInstallation={profile_uri}",
                 "--headless",
                 "--nologo",
+                "--norestore",
                 "--nofirststartwizard",
                 "--convert-to",
                 "pdf",
@@ -93,6 +94,8 @@ async def url_to_pdf(url: str, output_dir: Path) -> Path:
 
     async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
         async with session.get(clean_url, allow_redirects=True) as resp:
+            # Re-validate final URL after any redirects to prevent SSRF redirect bypass
+            await asyncio.to_thread(_validate_public_url, str(resp.url))
             if resp.status >= 400:
                 raise RuntimeError(f"Sayt javob bermadi (HTTP {resp.status}).")
             content = await resp.content.read(5 * 1024 * 1024)  # 5 MB HTML cap
@@ -129,6 +132,9 @@ async def url_to_pdf(url: str, output_dir: Path) -> Path:
 
 
 def _pdf_to_docx_sync(input_path: Path, output_path: Path) -> Path:
+    reader = PdfReader(str(input_path))
+    if len(reader.pages) > 60:
+        raise ValueError("PDF → Word uchun maksimum 60 sahifa qo'llab-quvvatlanadi.")
     cv = Pdf2DocxConverter(str(input_path))
     try:
         cv.convert(str(output_path), start=0, end=None)
@@ -143,9 +149,15 @@ async def pdf_to_docx(input_path: Path, output_path: Path) -> Path:
 
 
 def _merge_pdfs_sync(input_paths: list[Path], output_path: Path) -> Path:
+    if len(input_paths) > 20:
+        raise ValueError("Bir safarda maksimum 20 ta PDF birlashtiriladi.")
     writer = PdfWriter()
+    total_pages = 0
     for path in input_paths:
         reader = PdfReader(str(path))
+        total_pages += len(reader.pages)
+        if total_pages > 300:
+            raise ValueError("Birlashtiriladigan PDF'lar jami 300 sahifadan oshmasligi kerak.")
         for page in reader.pages:
             writer.add_page(page)
     with open(output_path, "wb") as f:

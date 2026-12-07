@@ -174,6 +174,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "ask_broadcast": "📢 Barcha foydalanuvchilarga yuboriladigan xabarni (matn/rasm) yuboring.\n<i>Bekor qilish: /cancel</i>",
         "broadcast_started": "🚀 Xabar tarqatilmoqda ({count} kishiga)...",
         "broadcast_done": "✅ Tarqatish tugadi!\nYuborildi: <b>{ok}</b>\nXatolik/Blok: <b>{fail}</b>",
+        # Security messages
+        "rate_limited": "⏳ Juda tez so'rov yuboryapsiz. Iltimos, 1 daqiqa kutib qayta urinib ko'ring.",
+        "job_in_progress": "⏳ Oldingi faylingiz hali ishlanmoqda. Tugashini kuting.",
+        "stt_daily_limit": "⚠️ Ovozni matnga o'girish bo'yicha kunlik bepul limit (15 ta) tugadi. Ertaga yana foydalanishingiz mumkin.",
+        "user_banned": "⛔ Sizning botdan foydalanish huquqingiz cheklangan.",
+        "admin_ban_usage": "ℹ️ Foydalanish: <code>/ban 123456789</code> yoki <code>/unban 123456789</code>",
+        "admin_banned_ok": "🚫 Foydalanuvchi <code>{uid}</code> bloklandi.",
+        "admin_unbanned_ok": "✅ Foydalanuvchi <code>{uid}</code> blokdan chiqarildi.",
     },
     "ru": {
         "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language:",
@@ -292,6 +300,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "ask_broadcast": "📢 Отправьте сообщение (текст/фото) для рассылки всем.\n<i>Отмена: /cancel</i>",
         "broadcast_started": "🚀 Начинаю рассылку ({count} чел.)...",
         "broadcast_done": "✅ Рассылка завершена!\nДоставлено: <b>{ok}</b>\nОшибки/Блок: <b>{fail}</b>",
+        "rate_limited": "⏳ Слишком много запросов. Подождите 1 минуту и попробуйте снова.",
+        "job_in_progress": "⏳ Ваш предыдущий файл ещё обрабатывается. Дождитесь завершения.",
+        "stt_daily_limit": "⚠️ Дневной бесплатный лимит расшифровки голоса (15) исчерпан. Попробуйте завтра.",
+        "user_banned": "⛔ Доступ к боту для вас ограничен.",
+        "admin_ban_usage": "ℹ️ Использование: <code>/ban 123456789</code> или <code>/unban 123456789</code>",
+        "admin_banned_ok": "🚫 Пользователь <code>{uid}</code> заблокирован.",
+        "admin_unbanned_ok": "✅ Пользователь <code>{uid}</code> разблокирован.",
     },
     "en": {
         "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language:",
@@ -410,6 +425,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "ask_broadcast": "📢 Send the message (text/photo) to broadcast to all users.\n<i>Cancel: /cancel</i>",
         "broadcast_started": "🚀 Broadcasting to {count} users...",
         "broadcast_done": "✅ Broadcast finished!\nSent: <b>{ok}</b>\nFailed/Blocked: <b>{fail}</b>",
+        "rate_limited": "⏳ Too many requests. Please wait 1 minute and try again.",
+        "job_in_progress": "⏳ Your previous file is still being processed. Please wait.",
+        "stt_daily_limit": "⚠️ Daily free Voice → Text limit (15) reached. Please try again tomorrow.",
+        "user_banned": "⛔ Your access to this bot has been restricted.",
+        "admin_ban_usage": "ℹ️ Usage: <code>/ban 123456789</code> or <code>/unban 123456789</code>",
+        "admin_banned_ok": "🚫 User <code>{uid}</code> has been banned.",
+        "admin_unbanned_ok": "✅ User <code>{uid}</code> has been unbanned.",
     },
 }
 

@@ -61,11 +61,15 @@ class Database:
                         full_name TEXT,
                         language VARCHAR(5) NOT NULL DEFAULT 'uz',
                         is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+                        is_banned BOOLEAN NOT NULL DEFAULT FALSE,
                         premium_until TIMESTAMPTZ,
                         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                         last_active TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     );
                     """
+                )
+                await conn.execute(
+                    "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_banned BOOLEAN NOT NULL DEFAULT FALSE;"
                 )
                 await conn.execute(
                     """
@@ -93,12 +97,19 @@ class Database:
                     full_name TEXT,
                     language TEXT NOT NULL DEFAULT 'uz',
                     is_premium INTEGER NOT NULL DEFAULT 0,
+                    is_banned INTEGER NOT NULL DEFAULT 0,
                     premium_until TEXT,
                     created_at TEXT NOT NULL,
                     last_active TEXT NOT NULL
                 );
                 """
             )
+            try:
+                self._sqlite.execute(
+                    "ALTER TABLE users ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0;"
+                )
+            except sqlite3.OperationalError:
+                pass
             self._sqlite.execute(
                 """
                 CREATE TABLE IF NOT EXISTS conversions (
@@ -371,3 +382,32 @@ class Database:
     async def get_all_users_for_export(self) -> list[dict]:
         """Return all users with stats for CSV/Excel export."""
         return await self.get_recent_users(limit=100000)
+
+    async def is_user_banned(self, user_id: int) -> bool:
+        if self._use_pg and self._pool:
+            async with self._pool.acquire() as conn:
+                val = await conn.fetchval(
+                    "SELECT is_banned FROM users WHERE user_id = $1;", user_id
+                )
+                return bool(val)
+        assert self._sqlite is not None
+        row = self._sqlite.execute(
+            "SELECT is_banned FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        return bool(row and row[0])
+
+    async def set_user_banned(self, user_id: int, banned: bool) -> None:
+        if self._use_pg and self._pool:
+            async with self._pool.acquire() as conn:
+                await conn.execute(
+                    "UPDATE users SET is_banned = $1 WHERE user_id = $2;",
+                    banned,
+                    user_id,
+                )
+            return
+        assert self._sqlite is not None
+        self._sqlite.execute(
+            "UPDATE users SET is_banned = ? WHERE user_id = ?",
+            (1 if banned else 0, user_id),
+        )
+        self._sqlite.commit()

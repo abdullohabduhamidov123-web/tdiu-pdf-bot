@@ -16,6 +16,7 @@ from bot.handlers import admin, files, start
 from bot.health import start_health_server
 from bot.locales import BOT_BIOS, BOT_DESCRIPTIONS
 from bot.results import ResultStore
+from bot.security import BanMiddleware, RateLimiter
 
 logging.basicConfig(
     level=logging.INFO,
@@ -69,6 +70,7 @@ async def main() -> None:
 
     batches = BatchManager(wait_seconds=config.batch_wait_seconds)
     results = ResultStore()
+    limiter = RateLimiter(admin_ids=config.admin_ids)
     health_runner = await start_health_server(config.port)
 
     bot = Bot(
@@ -84,11 +86,17 @@ async def main() -> None:
         logger.exception("Unhandled update error: %s", event.exception)
         return True
 
+    # Register global BanMiddleware on both messages and callback queries
+    ban_mw = BanMiddleware(db=db, config=config)
+    dp.message.middleware(ban_mw)
+    dp.callback_query.middleware(ban_mw)
+
     # Inject shared dependencies into all handlers
     dp["db"] = db
     dp["config"] = config
     dp["batches"] = batches
     dp["results"] = results
+    dp["limiter"] = limiter
     dp["bot_username"] = bot_username
 
     # Register routers (commands & admin before generic media)
