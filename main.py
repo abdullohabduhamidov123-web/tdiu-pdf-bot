@@ -34,17 +34,16 @@ async def _configure_bot_profile(bot: Bot) -> str:
     bot_username = me.username or "tdiu_pdf_bot"
 
     try:
-        # Default (fallback) description & bio in Uzbek
+        # Always show Uzbek TDIU official Description & Bio regardless of Telegram app language
         await bot.set_my_description(description=BOT_DESCRIPTIONS["uz"])
         await bot.set_my_short_description(short_description=BOT_BIOS["uz"])
 
-        # Localized description & bio for Uzbek, Russian, English Telegram clients
         for lang_code in ("uz", "ru", "en"):
             await bot.set_my_description(
-                description=BOT_DESCRIPTIONS[lang_code], language_code=lang_code
+                description=BOT_DESCRIPTIONS["uz"], language_code=lang_code
             )
             await bot.set_my_short_description(
-                short_description=BOT_BIOS[lang_code], language_code=lang_code
+                short_description=BOT_BIOS["uz"], language_code=lang_code
             )
 
         await bot.set_my_commands(
