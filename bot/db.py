@@ -46,12 +46,29 @@ class Database:
     async def init(self) -> None:
         if self._use_pg:
             clean_dsn = _clean_pg_dsn(self.dsn)
-            self._pool = await asyncpg.create_pool(
-                dsn=clean_dsn,
-                min_size=1,
-                max_size=5,
-                command_timeout=30,
-            )
+            last_err: Exception | None = None
+            for attempt in range(1, 6):
+                try:
+                    self._pool = await asyncpg.create_pool(
+                        dsn=clean_dsn,
+                        min_size=0,
+                        max_size=5,
+                        max_inactive_connection_lifetime=60,
+                        timeout=20,
+                        command_timeout=30,
+                    )
+                    break
+                except Exception as exc:
+                    last_err = exc
+                    logger.warning(
+                        "Neon.tech ulanish urinishi %s/5 muvaffaqiyatsiz: %s", attempt, exc
+                    )
+                    if attempt == 5:
+                        raise
+                    import asyncio
+                    await asyncio.sleep(2 * attempt)
+            if self._pool is None and last_err is not None:
+                raise last_err
             async with self._pool.acquire() as conn:
                 await conn.execute(
                     """

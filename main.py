@@ -65,47 +65,52 @@ async def _configure_bot_profile(bot: Bot) -> str:
 
 async def main() -> None:
     config = load_config()
-    db = Database(config.database_url)
-    await db.init()
-
-    batches = BatchManager(wait_seconds=config.batch_wait_seconds)
-    results = ResultStore()
-    limiter = RateLimiter(admin_ids=config.admin_ids)
+    # Start healthcheck HTTP server FIRST so Render & UptimeRobot never see 502 during boot
     health_runner = await start_health_server(config.port)
 
+    db = Database(config.database_url)
     bot = Bot(
         token=config.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    bot_username = await _configure_bot_profile(bot)
 
-    dp = Dispatcher(storage=MemoryStorage())
-
-    @dp.errors()
-    async def global_error_handler(event: ErrorEvent) -> bool:
-        logger.exception("Unhandled update error: %s", event.exception)
-        return True
-
-    # Register global BanMiddleware on both messages and callback queries
-    ban_mw = BanMiddleware(db=db, config=config)
-    dp.message.middleware(ban_mw)
-    dp.callback_query.middleware(ban_mw)
-
-    # Inject shared dependencies into all handlers
-    dp["db"] = db
-    dp["config"] = config
-    dp["batches"] = batches
-    dp["results"] = results
-    dp["limiter"] = limiter
-    dp["bot_username"] = bot_username
-
-    # Register routers (commands & admin before generic media)
-    dp.include_router(start.router)
-    dp.include_router(admin.router)
-    dp.include_router(files.router)
-
-    logger.info("Telegram bot (@%s) ishga tushmoqda...", bot_username)
     try:
+        await db.init()
+
+        batches = BatchManager(wait_seconds=config.batch_wait_seconds)
+        results = ResultStore()
+        limiter = RateLimiter(admin_ids=config.admin_ids)
+
+        me = await bot.get_me()
+        bot_username = me.username or "tdiu_pdf_bot"
+        asyncio.create_task(_configure_bot_profile(bot))
+
+        dp = Dispatcher(storage=MemoryStorage())
+
+        @dp.errors()
+        async def global_error_handler(event: ErrorEvent) -> bool:
+            logger.exception("Unhandled update error: %s", event.exception)
+            return True
+
+        # Register global BanMiddleware on both messages and callback queries
+        ban_mw = BanMiddleware(db=db, config=config)
+        dp.message.middleware(ban_mw)
+        dp.callback_query.middleware(ban_mw)
+
+        # Inject shared dependencies into all handlers
+        dp["db"] = db
+        dp["config"] = config
+        dp["batches"] = batches
+        dp["results"] = results
+        dp["limiter"] = limiter
+        dp["bot_username"] = bot_username
+
+        # Register routers (commands & admin before generic media)
+        dp.include_router(start.router)
+        dp.include_router(admin.router)
+        dp.include_router(files.router)
+
+        logger.info("Telegram bot (@%s) ishga tushmoqda...", bot_username)
         await bot.delete_webhook(drop_pending_updates=True)
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
